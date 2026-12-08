@@ -13,7 +13,7 @@ A clean desktop app built in PowerShell for Windows 10 and Windows 11 that lets 
 
 ---
 
-<img width="1240" height="820" alt="Screenshot 2026-12-07 200146" src="https://github.com/user-attachments/assets/af13ee7a-9690-4461-a268-896eb40c6ad5" />
+<img width="1240" height="820" alt="Screenshot 2026-12-08 060643" src="https://github.com/user-attachments/assets/ba6bb4bd-329a-4619-b409-6eb85f65f3e7" />
 
 ---
 
