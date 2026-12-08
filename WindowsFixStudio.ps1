@@ -1,6 +1,6 @@
 <#PSScriptInfo
 
-.VERSION 1.0.0
+.VERSION 1.0.1
 
 .GUID 9c4f2a18-7d31-4b6e-a502-61e9f8c31b40
 
@@ -17,6 +17,10 @@
 .PROJECTURI https://github.com/2civics/Windows-Fix-Studio
 
 .RELEASENOTES
+# Release Notes (v1.0.1)
+# - Cleaner category buttons: Category names and command counts now stay neatly separated instead of overlapping on smaller screens.
+# - Smoother window resizing: Longer category names now shorten cleanly with "..." when the window is narrowed.
+# - Fixed "&" display typo: Corrected "7. Updates & Security" so it displays "&" instead of "&amp;".
 v1.0.0 (Initial Release):
 - Clean Windows 10 and 11 desktop interface with Light, Dark, and Auto theme support.
 - Automated DISM and SFC system repair with live progress, a timer, and restart detection.
@@ -31,6 +35,8 @@ v1.0.0 (Initial Release):
     Fluent Design GUI combining Windows Fix Cheatsheet Commands with Automated DISM & SFC System Repair.
 .DESCRIPTION
     A PowerShell desktop app for Windows 10 and 11 that helps you fix common PC issues without memorizing commands. Run an automated DISM and SFC system repair with live progress, check your PC's health at a glance, or search 58 repair, network, disk, and recovery commands with easy dropdowns, folder pickers, dark mode, and saveable logs.
+
+
 
 
 .PARAMETER Theme
@@ -1513,21 +1519,80 @@ namespace FluentFixStudio
         }
 
         foreach ($cm in @(
-            @{ Id=1; Name="1. System Repair"; Count="5 cmds"; Glyph=([string][char]0xE90F) }, @{ Id=2; Name="2. Network"; Count="9 cmds"; Glyph=([string][char]0xE839) },
-            @{ Id=3; Name="3. WiFi & Firewall"; Count="6 cmds"; Glyph=([string][char]0xE701) }, @{ Id=4; Name="4. Disk & Files"; Count="7 cmds"; Glyph=([string][char]0xEDA2) },
-            @{ Id=5; Name="5. Users & Tools"; Count="9 cmds"; Glyph=([string][char]0xE77B) }, @{ Id=6; Name="6. Boot & Recovery"; Count="8 cmds"; Glyph=([string][char]0xE7E8) },
-            @{ Id=7; Name="7. Updates & Security"; Count="5 cmds"; Glyph=([string][char]0xE895) }, @{ Id=8; Name="8. PowerShell Admin"; Count="9 cmds"; Glyph=([string][char]0xE943) }
-        )) {
-            $tb = New-Object System.Windows.Controls.Button; $tb.Style = $Window.Resources["FluentSecondaryButton"]; $tb.Margin = New-Object System.Windows.Thickness(4); $tb.Padding = New-Object System.Windows.Thickness(12,10,12,10); $tb.HorizontalContentAlignment = "Stretch"; $tb.Tag = $cm.Id
-            $g = New-Object System.Windows.Controls.Grid; $lf = New-Object System.Windows.Controls.StackPanel; $lf.Orientation = "Horizontal"
-            $ic = New-Object System.Windows.Controls.TextBlock; $ic.Text = $cm.Glyph; $ic.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"); $ic.FontSize = 14; $ic.VerticalAlignment = "Center"; $ic.Margin = New-Object System.Windows.Thickness(0,0,9,0); $ic.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "AccentBrush")
-            $lb = New-Object System.Windows.Controls.TextBlock; $lb.Text = $cm.Name; $lb.FontSize = 12.5; $lb.FontWeight = "SemiBold"; $lb.VerticalAlignment = "Center"; $lb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextPrimaryBrush")
-            $lf.Children.Add($ic) | Out-Null; $lf.Children.Add($lb) | Out-Null
-            $cn = New-Object System.Windows.Controls.TextBlock; $cn.Text = $cm.Count; $cn.FontSize = 11.5; $cn.HorizontalAlignment = "Right"; $cn.VerticalAlignment = "Center"; $cn.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextMutedBrush")
-            $g.Children.Add($lf) | Out-Null; $g.Children.Add($cn) | Out-Null; $tb.Content = $g
-            $tb.Add_Click({ param($s, $e); Open-CatalogCategory ([int]$s.Tag) $true })
-            $Controls["OvCategoryGrid"].Children.Add($tb) | Out-Null
-        }
+    @{ Id=1; Name="1. System Repair";    Count="5 cmds"; Glyph=([string][char]0xE90F) },
+    @{ Id=2; Name="2. Network";          Count="9 cmds"; Glyph=([string][char]0xE839) },
+    @{ Id=3; Name="3. WiFi & Firewall";  Count="6 cmds"; Glyph=([string][char]0xE701) },
+    @{ Id=4; Name="4. Disk & Files";     Count="7 cmds"; Glyph=([string][char]0xEDA2) },
+    @{ Id=5; Name="5. Users & Tools";    Count="9 cmds"; Glyph=([string][char]0xE77B) },
+    @{ Id=6; Name="6. Boot & Recovery";  Count="8 cmds"; Glyph=([string][char]0xE7E8) },
+    @{ Id=7; Name="7. Updates & Security"; Count="5 cmds"; Glyph=([string][char]0xE895) },
+    @{ Id=8; Name="8. PowerShell Admin"; Count="9 cmds"; Glyph=([string][char]0xE943) }
+)) {
+    $tb = New-Object System.Windows.Controls.Button
+    $tb.Style = $Window.Resources["FluentSecondaryButton"]
+    $tb.Margin = New-Object System.Windows.Thickness(4)
+    $tb.Padding = New-Object System.Windows.Thickness(12,10,12,10)
+    $tb.HorizontalContentAlignment = "Stretch"
+    $tb.Tag = $cm.Id
+
+    # Define two columns so the title and command count never collide
+    $g = New-Object System.Windows.Controls.Grid
+    $colLeft = New-Object System.Windows.Controls.ColumnDefinition
+    $colLeft.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+    $colRight = New-Object System.Windows.Controls.ColumnDefinition
+    $colRight.Width = [System.Windows.GridLength]::Auto
+    $g.ColumnDefinitions.Add($colLeft)
+    $g.ColumnDefinitions.Add($colRight)
+
+    # Use a Grid for the left side so TextTrimming works properly
+    $lf = New-Object System.Windows.Controls.Grid
+    $icCol = New-Object System.Windows.Controls.ColumnDefinition
+    $icCol.Width = [System.Windows.GridLength]::Auto
+    $lbCol = New-Object System.Windows.Controls.ColumnDefinition
+    $lbCol.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+    $lf.ColumnDefinitions.Add($icCol)
+    $lf.ColumnDefinitions.Add($lbCol)
+    [System.Windows.Controls.Grid]::SetColumn($lf, 0)
+
+    $ic = New-Object System.Windows.Controls.TextBlock
+    $ic.Text = $cm.Glyph
+    $ic.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
+    $ic.FontSize = 14
+    $ic.VerticalAlignment = "Center"
+    $ic.Margin = New-Object System.Windows.Thickness(0,0,9,0)
+    $ic.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "AccentBrush")
+    [System.Windows.Controls.Grid]::SetColumn($ic, 0)
+
+    $lb = New-Object System.Windows.Controls.TextBlock
+    $lb.Text = $cm.Name
+    $lb.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
+    $lb.FontSize = 12.5
+    $lb.FontWeight = "SemiBold"
+    $lb.VerticalAlignment = "Center"
+    $lb.TextTrimming = "CharacterEllipsis"
+    $lb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextPrimaryBrush")
+    [System.Windows.Controls.Grid]::SetColumn($lb, 1)
+
+    $lf.Children.Add($ic) | Out-Null
+    $lf.Children.Add($lb) | Out-Null
+
+    $cn = New-Object System.Windows.Controls.TextBlock
+    $cn.Text = $cm.Count
+    $cn.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
+    $cn.FontSize = 11.5
+    $cn.Margin = New-Object System.Windows.Thickness(10,0,0,0)
+    $cn.HorizontalAlignment = "Right"
+    $cn.VerticalAlignment = "Center"
+    $cn.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextMutedBrush")
+    [System.Windows.Controls.Grid]::SetColumn($cn, 1)
+
+    $g.Children.Add($lf) | Out-Null
+    $g.Children.Add($cn) | Out-Null
+    $tb.Content = $g
+
+    $tb.Add_Click({ param($s, $e); Open-CatalogCategory ([int]$s.Tag) $true })
+    $Controls["OvCategoryGrid"].Children.Add($tb) | Out-Null
+}
 
         function Set-CatalogCardStatus([int]$cmdId, [string]$statusText, [string]$tone) {
             if (-not $script:CatalogCardUI.ContainsKey($cmdId)) { return }

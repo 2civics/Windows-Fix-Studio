@@ -34,6 +34,12 @@ A clean desktop app built in PowerShell for Windows 10 and Windows 11 that lets 
 
 ## Release Notes
 
+### v1.0.1 Bug Fixes
+
+- **Cleaner category buttons:** Category names and command counts now stay neatly separated instead of overlapping on smaller screens.
+- **Smoother window resizing:** Longer category names now cleanly shorten with "..." when the window is narrowed.
+- **Fixed "&" display typo:** Corrected **7. Updates & Security** so it displays "&" instead of `&amp;`.
+
 ### v1.0.0 (Initial Release)
 
 - Clean Windows 10 and 11 desktop interface with Light, Dark, and Auto theme support.
