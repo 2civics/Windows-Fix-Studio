@@ -1,185 +1,249 @@
-# Windows Fix Studio
+# Router DNS Dashboard
 
-[![PowerShell 5.1 & 7.x](https://img.shields.io/badge/PowerShell-5.1%20%7C%207.x-5391FE?style=flat-square&logo=powershell&logoColor=white)](https://github.com/2civics/Windows-Fix-Studio)
-[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/WindowsFixStudio?style=flat-square&label=PSGallery&color=0078D4)](https://www.powershellgallery.com/packages/WindowsFixStudio/)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-None-10B981?style=flat-square)](#requirements)
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/Router_DNSDashboard?label=PowerShell%20Gallery&color=0078D6&cacheSeconds=3600)](https://www.powershellgallery.com/packages/Router_DNSDashboard/)
+[![GitHub Release](https://img.shields.io/github/v/release/2civics/Router-DNS-Dashboard?label=GitHub%20Release&color=2EA44F&cacheSeconds=3600)](https://github.com/2civics/Router-DNS-Dashboard/releases/tag/v1.0.3)
+[![PowerShell 5.1 | 7.x](https://img.shields.io/badge/PowerShell-5.1%20%7C%207.x-5391FE)](https://www.powershellgallery.com/packages/Router_DNSDashboard/)
+[![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6)](https://github.com/2civics/Router-DNS-Dashboard)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+A Windows desktop dashboard (PowerShell + WPF) that connects to your router over SSH and gives you a live look at how well your DNS caching is actually working, where forwarded lookups go, how WireGuard clients reach router DNS, and what your firewall is doing on ports `53`, `853`, and `443`.
 
-A clean desktop app built in PowerShell for Windows 10 and Windows 11 that lets you check your PC's health, run automated system repairs, and execute 58 common Windows troubleshooting commands without memorizing syntax or digging through old admin tools.
-
-- **GitHub Repository:** https://github.com/2civics/Windows-Fix-Studio
-- **PowerShell Gallery:** https://www.powershellgallery.com/packages/WindowsFixStudio/
+No agents to install on your router, no browser tabs, and no hardcoded personal IPs or keys in the script. On first launch it prompts you for your router's SSH details and saves them locally on your PC.
 
 ---
 
-<img width="1240" height="820" alt="Screenshot 2026-12-08 060643" src="https://github.com/user-attachments/assets/ba6bb4bd-329a-4619-b409-6eb85f65f3e7" />
+<img width="1216" height="783" alt="Screenshot 2026-12-13 135458" src="https://github.com/user-attachments/assets/4d689ad8-447f-43a0-9261-9c55e2750342" />
 
 ---
 
-## Features
+## What It Shows
 
-- **System Overview & Health Snapshot:** View live CPU and RAM usage, free space on your system drive, network and internet latency, Microsoft Defender status, pending reboot flags, hardware details, and uptime on one screen.
-- **Automated DISM & SFC Repair Pipeline:** Runs a smart 3-step repair sequence with a live timer, progress bars, and automatic restart detection:
-  1. Checks Windows Component Store health (`DISM /ScanHealth`) and only runs `/RestoreHealth` if corruption is actually found.
-  2. Scans and repairs protected Windows system files (`sfc /scannow`).
-  3. Checks for reclaimable update files (`DISM /AnalyzeComponentStore`) and only runs `/StartComponentCleanup` if Windows recommends it.
-- **58 Windows Fix Commands Across 8 Categories:** Search by keyword or filter by category across **System Repair**, **Network**, **Wi-Fi & Firewall**, **Disk & Files**, **Users & Tools**, **Boot & Recovery**, **Updates & Security**, and **PowerShell Admin**.
-- **Smart Input Pop-Ups:** Commands that need parameters give you dropdowns populated from your PC (local drives, saved Wi-Fi networks, local user accounts) and native Windows folder pickers, plus a live preview of the exact command before it runs.
-- **Light, Dark & Auto Themes:** Automatically follows your Windows Light/Dark mode and system accent color (with Mica transparency on Windows 11), or lets you force Light or Dark mode from the top bar.
-- **Live Output Console:** View timestamped output from every command you run and copy or save logs as `.log` or `.txt` files.
-- **Zero External Dependencies:** Single-file script compatible with both Windows PowerShell 5.1 and PowerShell 7.x.
+* **Cache Efficiency & Traffic Split**
+  * **Cache Hit Ratio** radial gauge with status indicator.
+  * **Cached (Local) Hits**, **Forwarded Upstream Queries**, **Total Queries**, cache limits, insertions, evictions/expirations, and memory usage.
+  * **DoT / DoH Blocked Packets** counter pulled from firewall drop/reject rules on ports `853` and `443`.
+* **Upstreams & Cache Engine**
+  * Lists upstream resolvers, query counts, percentage share, retries, failures, and detected roles (e.g., local encrypted proxies like `dnsproxy` on `127.0.0.1#5453`, AdGuard Home, Cloudflare, Quad9, Google DNS, or router connectivity probes).
+  * Shows active port `53` / proxy listeners and effective resolver configuration directives.
+* **WireGuard DNS Path**
+  * Displays `wg show` peer status (active vs. idle, allowed IPs, latest handshake, transfer).
+  * Checks whether your DNS resolver is bound on port `53` for WireGuard interfaces.
+  * Lists WireGuard-related firewall/NAT rules with live packet/byte counters and active port-`53` flows (`conntrack` or `pf` states).
+* **DNS Firewall Audit (53 / 853 / 443)**
+  * Searchable table of all DNS-related firewall and NAT rules across `nftables`, `iptables`/`ip6tables`, or BSD `pf`.
+* **Raw Router Snapshot**
+  * Full raw output from the remote SSH probe for quick troubleshooting.
+* **Built-In Quality-of-Life Features**
+  * Auto-detects Windows **Dark / Light mode** with a manual toggle button.
+  * Multi-router **Profile Manager** with an SSH key file browser.
+  * Configurable **Auto-Refresh** (`Off`, `15s`, `30s`, `60s`).
+  * **Copy** button that formats a clean plain-text summary report to your clipboard.
+  * Terminates any in-flight `ssh.exe` process cleanly when you close the window.
 
 ---
 
-## Release Notes
+## Supported Routers & Engines
 
-### v1.0.1 Bug Fixes
+The remote probe uses standard POSIX `sh` over SSH and automatically detects what the router is running:
 
-- **Cleaner category buttons:** Category names and command counts now stay neatly separated instead of overlapping on smaller screens.
-- **Smoother window resizing:** Longer category names now cleanly shorten with "..." when the window is narrowed.
-- **Fixed "&" display typo:** Corrected **7. Updates & Security** so it displays "&" instead of `&amp;`.
+| Platform / Firmware | DNS Engine | Firewall & NAT | Live Port-53 Flows | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **GL.iNet 4.x / OpenWrt <= 21.02** | `dnsmasq` | `iptables` / `ip6tables` | `/proc/net/nf_conntrack` | Works out of the box |
+| **GL.iNet `op24` / OpenWrt 22.03 - 24.10+** | `dnsmasq` | `nftables` (`fw4`) | `/proc/net/nf_conntrack` | Automatically prefers `nft -a list ruleset` |
+| **Asuswrt-Merlin / ASUS / DD-WRT / FreshTomato** | `dnsmasq` | `iptables` / `ip6tables` | `/proc/net/nf_conntrack` or `ip_conntrack` | Reads `/tmp/syslog.log` or `/var/log/messages` |
+| **Ubiquiti UniFi OS / EdgeOS** | `dnsmasq` | `nftables` or `iptables` | `conntrack -L` or `/proc` | Enable `sudo -n` if not logging in as `root` |
+| **OPNsense / pfSense (FreeBSD)** | `Unbound` | `pf` (`pfctl -vvsr` + `pfctl -vvsn`) | `pfctl -ss` | Uses `unbound-control` + `sockstat` (see notes below) |
+| **AdGuard Home on `:53`** | `AdGuard Home` | `nftables` / `iptables` / `pf` | Conntrack / `pfctl` | Reads upstreams from `config.yaml` and `/control/stats` if unauthenticated |
 
-### v1.0.0 (Initial Release)
-
-- Clean Windows 10 and 11 desktop interface with Light, Dark, and Auto theme support.
-- Automated DISM and SFC system repair with live progress, a timer, and restart detection.
-- Searchable list of 58 Windows repair, network, disk, and recovery commands across 8 categories, complete with dropdowns and folder pickers for drives, saved Wi-Fi networks, local users, and folders.
-- Back and Forward navigation (top buttons, Alt+Left/Right, or mouse side buttons), plus Previous and Next buttons to step through commands inside pop-up windows.
-- Live output console with one-click copy and log file saving.
+### What Is Not Supported
+* **MikroTik RouterOS** (no POSIX `sh` shell and no `dnsmasq`/`Unbound`-style cache hit counters).
+* **Locked ISP / retail consumer routers** without root/admin SSH access.
 
 ---
 
 ## Requirements
 
-- **OS:** Windows 10 or Windows 11
-- **PowerShell:** Windows PowerShell 5.1 (built into Windows) or PowerShell 7.x
-- **Privileges:** Administrator rights (the script automatically requests UAC elevation and hides the background console window on launch)
+* **Windows 10** or **Windows 11**
+* **Windows PowerShell 5.1** or **PowerShell 7.x**
+* **Windows OpenSSH Client (`ssh.exe`)** (built into Windows 10/11)
+* **Key-based SSH access** configured on your router (the script uses `BatchMode=yes`, so password prompts are disabled)
 
 ---
 
-## Installation
+## Installation & First Run
 
-### Option 1: Install from PowerShell Gallery (Recommended)
-
-Open PowerShell and run:
+### Option 1: Install from the PowerShell Gallery
 
 ```powershell
-Install-Script -Name WindowsFixStudio -Scope CurrentUser
+Install-Script -Name Router_DNSDashboard -Scope CurrentUser
 ```
 
-Once installed, launch it anytime by typing:
+Then run it from any PowerShell terminal:
 
 ```powershell
-WindowsFixStudio
-```
-
-To update to a newer version later:
-
-```powershell
-Update-Script -Name WindowsFixStudio
+Router_DNSDashboard
 ```
 
 ### Option 2: Download from GitHub
 
-1. Go to https://github.com/2civics/Windows-Fix-Studio and download `WindowsFixStudio.ps1` (or clone the repository).
-2. Right-click `WindowsFixStudio.ps1` and select **Run with PowerShell**, or run it from a PowerShell terminal:
+Download `Router_DNSDashboard.ps1` from the [v1.0.0 Release](https://github.com/2civics/Router-DNS-Dashboard/releases/latest) or clone the repository:
 
 ```powershell
-.\WindowsFixStudio.ps1
+git clone https://github.com/2civics/Router-DNS-Dashboard.git
+cd Router-DNS-Dashboard
+.\Router_DNSDashboard.ps1
+```
+
+## Installation (Windows Installer & Executable)
+
+Download the latest Windows installer (`*-Setup-*.exe`) from the **[Latest Release](https://github.com/2civics/Router-DNS-Dashboard/releases/latest)** page.
+
+- **Native `.exe` launcher:** Installs a standard Windows executable with Start Menu (and optional Desktop) shortcuts—no manual script execution required.
+- **Automatic PowerShell 7.x setup:** Requires **PowerShell 7.x**. If it isn't installed on your PC, the installer will prompt to download and install it for you automatically (via `winget` or the official PowerShell GitHub release).
+- **Open-source transparency:** The installer also places the original `.ps1` source script (along with `LICENSE` and `README.md`) inside the installation directory (`%LOCALAPPDATA%\Programs\<AppName>`), so you can inspect, audit, or run the script directly anytime.
+---
+
+### First-Time Setup
+
+On your first launch, the **First-Time Setup** window opens automatically and asks for:
+* **Profile Name** (e.g. `Home Router`, `Travel Brume`, `OPNsense Box`)
+* **Router IP / Hostname**
+* **SSH Port** (default `22`)
+* **SSH Username** (`root`, `admin`, etc.)
+* **Private Key Path** (click **Browse...** to pick your key, or leave blank if you use `ssh-agent` or `~/.ssh/config`)
+* **`sudo -n` toggle** (for non-root SSH accounts that have passwordless `sudo`)
+
+Profiles are stored per Windows user at:
+
+```text
+%APPDATA%\RouterDnsDashboard\profiles.json
 ```
 
 ---
 
-## Creating a Desktop Shortcut
+## Command-Line Arguments
 
-Because this script requests Administrator access and runs a graphical window, creating a desktop shortcut saves you from opening a terminal every time.
+| Parameter | Description |
+| :--- | :--- |
+| `-ShowConsole` | Keeps the PowerShell console window visible behind the GUI for debugging. |
 
-### Option 1: Use PowerShell Desktop Shortcut Creator (Recommended)
-
-If you want a quick GUI way to turn this (or any `.ps1` script) into a proper Windows desktop shortcut with a hidden console window and custom icon, use my companion tool:
-
-- **PowerShell Desktop Shortcut Creator:** https://github.com/2civics/PowerShell-Desktop-Shortcut-Creator
-
-### Option 2: Create a Shortcut via PowerShell
-
-If you installed the script from the PowerShell Gallery, run these commands in PowerShell to place a **Windows Fix Studio** shortcut directly on your Desktop:
+Example:
 
 ```powershell
-$ScriptPath = Join-Path (Get-InstalledScript -Name WindowsFixStudio).InstalledLocation "WindowsFixStudio.ps1"
-$DesktopPath = [Environment]::GetFolderPath("Desktop")
+.\Router_DNSDashboard.ps1 -ShowConsole
+```
+
+---
+
+## Creating a Desktop Shortcut (Hidden Console Window)
+
+When you run a WPF script from a normal shortcut, Windows briefly flashes (or leaves open) a terminal window unless launched hidden. You have two easy ways to create a clean one-click Desktop shortcut:
+
+### Method 1: Using PowerShell Desktop Shortcut Creator (GUI)
+
+If you don't want to mess with shortcut flags by hand, you can use my [**PowerShell Desktop Shortcut Creator**](https://github.com/2civics/PowerShell-Desktop-Shortcut-Creator) — a dark-mode GUI built specifically for creating `.lnk` desktop shortcuts with a hidden console window for PowerShell scripts.
+
+1. Download or install **PowerShell Desktop Shortcut Creator** from https://github.com/2civics/PowerShell-Desktop-Shortcut-Creator.
+2. Browse to `Router_DNSDashboard.ps1`:
+   * **PowerShell 7 Gallery install location:** `%USERPROFILE%\Documents\PowerShell\Scripts\Router_DNSDashboard.ps1`
+   * **PowerShell 5.1 Gallery install location:** `%USERPROFILE%\Documents\WindowsPowerShell\Scripts\Router_DNSDashboard.ps1`
+   * **Manual GitHub download:** wherever you saved `Router_DNSDashboard.ps1`
+3. Choose your PowerShell runtime (`powershell.exe` or `pwsh.exe`), enable the hidden console option, and create the shortcut on your Desktop.
+
+### Method 2: Pure PowerShell Command
+
+Run one of the snippets below in PowerShell to create a Desktop shortcut that launches cleanly with no visible console window.
+
+**For Windows PowerShell 5.1 (`powershell.exe`):**
+
+```powershell
+# Adjust $ScriptPath if you saved the script somewhere else
+$ScriptPath = "$env:USERPROFILE\Documents\WindowsPowerShell\Scripts\Router_DNSDashboard.ps1"
+$ShortcutPath = "$env:USERPROFILE\Desktop\Router DNS Dashboard.lnk"
+
 $WshShell = New-Object -ComObject WScript.Shell
-$Shortcut = $WshShell.CreateShortcut("$DesktopPath\Windows Fix Studio.lnk")
-$Shortcut.TargetPath = "powershell.exe"
-$Shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptPath`""
-$Shortcut.WorkingDirectory = Split-Path $ScriptPath
-$Shortcut.Description = "Windows Fix & Diagnostic Studio"
-$Shortcut.IconLocation = "powershell.exe,0"
+$Shortcut = $WshShell.CreateShortcut($ShortcutPath)
+$Shortcut.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$Shortcut.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`""
+$Shortcut.WorkingDirectory = Split-Path -Path $ScriptPath -Parent
+$Shortcut.WindowStyle = 7
+$Shortcut.Description = "Router DNS Dashboard"
 $Shortcut.Save()
 ```
 
-*(If you downloaded `WindowsFixStudio.ps1` manually instead of using `Install-Script`, replace the first line with `$ScriptPath = "C:\Path\To\WindowsFixStudio.ps1"`.)*
-
----
-
-## Command-Line Switches
-
-You can pass optional parameters when launching the script from a terminal or inside a shortcut's target arguments:
-
-| Switch | Values | Description |
-| :--- | :--- | :--- |
-| `-Theme` | `Auto`, `Light`, `Dark` | Sets the starting color theme. Defaults to `Auto` (matches your Windows system theme). |
-| `-AutoStartPipeline` | Switch (`$true` / `$false`) | Opens straight to the **DISM & SFC Pipeline** tab and starts system maintenance immediately on launch. |
-| `-HiddenHost` | Switch (Internal) | Used automatically when the script relaunches itself as Administrator to hide the background console window. You do not need to pass this manually. |
-
-### Examples
+**For PowerShell 7 (`pwsh.exe`):**
 
 ```powershell
-# Launch in Dark mode
-WindowsFixStudio -Theme Dark
+# Adjust $ScriptPath if you saved the script somewhere else
+$ScriptPath = "$env:USERPROFILE\Documents\PowerShell\Scripts\Router_DNSDashboard.ps1"
+$ShortcutPath = "$env:USERPROFILE\Desktop\Router DNS Dashboard.lnk"
 
-# Launch and immediately start the DISM & SFC repair pipeline
-WindowsFixStudio -AutoStartPipeline
+$WshShell = New-Object -ComObject WScript.Shell
+$Shortcut = $WshShell.CreateShortcut($ShortcutPath)
+$Shortcut.TargetPath = (Get-Command pwsh.exe).Source
+$Shortcut.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`""
+$Shortcut.WorkingDirectory = Split-Path -Path $ScriptPath -Parent
+$Shortcut.WindowStyle = 7
+$Shortcut.Description = "Router DNS Dashboard"
+$Shortcut.Save()
 ```
 
----
-
-## Keyboard & Mouse Shortcuts
-
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl + F` | Jumps directly to the **Fix Commands** view and focuses the search box. |
-| `Alt + Left Arrow` or **Mouse Back** | Goes back to the previous tab or command category (or closes an open pop-up). |
-| `Alt + Right Arrow` or **Mouse Forward** | Goes forward in your navigation history. |
-| `Esc` | Closes the active command pop-up window. |
+*(Setting `$Shortcut.WindowStyle = 7` launches the host process minimized/hidden right from Explorer before `-WindowStyle Hidden` and the script's own console-hide call take over, preventing the brief console flash.)*
 
 ---
 
-## Tips & Tricks
+## Tips, Tricks & Troubleshooting
 
-- **Step Through Commands Without Closing Pop-Ups:** When you open a command configuration window, use the `<` and `>` arrow buttons in the top-right corner of the pop-up to step through the previous and next commands in your current filter or search results.
-- **Copy Commands Without Running Them:** Every command card—and every pop-up preview box—has a **Copy** button if you just want to paste a command into your own terminal or script.
-- **Smart Drive Optimization:** Command `#23` (**Defragment / Optimize Drive**) automatically checks whether the drive you pick is an SSD or a hard drive, running `Optimize-Volume -ReTrim` for SSDs and `Optimize-Volume -Defrag` for HDDs.
-- **Automatic PowerShell 7 Compatibility:** Command `#50` (**Latest 20 System Event Logs**) automatically switches from `Get-EventLog` (PowerShell 5.1) to `Get-WinEvent` when you run the studio in PowerShell 7.x.
-- **One-Click Maintenance Shortcut:** Duplicate your desktop shortcut and add `-AutoStartPipeline` to the end of its Target arguments if you want a dedicated shortcut that runs DISM and SFC maintenance right away.
-
----
-
-## Troubleshooting
-
-- **"Running scripts is disabled on this system" error:**
-  Windows blocks local `.ps1` scripts by default on some PCs. Run this once in PowerShell to allow scripts you download or install:
+* **GL.iNet & OpenWrt Dropbear Key Location:**
+  OpenWrt and GL.iNet use Dropbear for SSH, which looks for root's authorized keys in `/etc/dropbear/authorized_keys` — **not** `/root/.ssh/authorized_keys`. Make sure permissions are `chmod 700 /etc/dropbear` and `chmod 600 /etc/dropbear/authorized_keys`.
+* **Passphrase-Protected SSH Keys:**
+  Because SSH runs in `BatchMode=yes`, it will fail with `Permission denied` if your key has a passphrase that isn't loaded yet. Start the Windows OpenSSH Agent and add your key once:
   ```powershell
-  Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+  Set-Service ssh-agent -StartupType Automatic
+  Start-Service ssh-agent
+  ssh-add "$env:USERPROFILE\.ssh\your_private_key"
   ```
-- **Script warns that it must be saved as a `.ps1` file:**
-  If you pasted the code into PowerShell ISE or an unsaved VS Code tab, save it to disk as `WindowsFixStudio.ps1` first so it can relaunch itself with Administrator privileges.
-- **`bootrec` commands say they are unavailable in live Windows:**
-  Commands `#38` through `#41` (`bootrec /fixmbr`, `/fixboot`, `/scanos`, `/rebuildbcd`) only exist offline inside the **Windows Recovery Environment (WinRE)** when your PC fails to boot. Inside the pop-up, you can either copy the command for WinRE use or click **Run `reagentc /info`** to verify that your Windows Recovery Environment is enabled.
-- **Mica transparency effect isn't visible:**
-  Mica requires Windows 11 with **Transparency effects** turned on under **Settings > Personalization > Colors**. On Windows 10 or when transparency is disabled, the app automatically switches to clean solid Light and Dark surfaces.
-- **App fails to start or closes immediately:**
-  Check `%TEMP%\WindowsFixStudio-Error.log` for the exact PowerShell error message and stack trace.
+* **GL.iNet AdGuard Home Users:**
+  If *"AdGuard Home Handle Client Requests"* is enabled on GL.iNet, AdGuard Home answers port `53` directly instead of `dnsmasq`. The dashboard detects this automatically instead of showing bogus `0%` `dnsmasq` stats. If AdGuard's web UI has authentication enabled, `/control/stats` won't accept unauthenticated local requests, though configured upstreams from `config.yaml` are still displayed.
+* **Unbound on pfSense / OPNsense:**
+  Make sure **Enable Control** (`control-enable: yes`) is enabled in Unbound so `unbound-control stats_noreset` can return cache hit/miss counters.
+* **pfSense Console Menu Caveat:**
+  On OPNsense, `root` handles non-interactive `sh -s` directly. On pfSense, `root`/`admin` normally forces the interactive console menu even over non-interactive SSH. Create a dedicated pfSense user with `/bin/sh` as its shell and passwordless `sudo`, then check **`Run remote probe with 'sudo -n sh -s'`** in the profile settings.
+* **Quick Firewall Audit Filters:**
+  In the **DNS Firewall Audit (53 / 853 / 443)** tab, type `853` or `443` to verify DoT/DoH blocking rules, `wg` to isolate WireGuard DNS redirects, or `DROP` / `REJECT` to see what's actively catching rogue DNS traffic.
+* **Resetting Your Profiles:**
+  Delete `%APPDATA%\RouterDnsDashboard\profiles.json` and relaunch the app to trigger the First-Time Setup dialog again.
+
+  ## Release Notes
+
+## 1.0.3 - ASUS and multi-profile SSH connection fixes
+
+- Fix a connection crash on ASUS routers (such as the ZenWiFi XT8) and Entware setups by using the router's built-in system shell
+- Fix SSH login failures when using a router-specific private key file alongside other saved keys on Windows
+
+## 1.0.2 - DNS Redirected (Port 53) counter
+
+- Add DNS Redirected counter to track port 53 bypass attempts intercepted via NAT (iptables, nftables, and BSD pf)
+- Include DNS Redirected count in the UI summary bar and copied clipboard report
+- Switch bottom stat bar from UniformGrid to proportional Grid so Memory / Avg never clips at smaller widths
+
+### 1.0.1 - Bug fixes and audit improvements
+
+- Fix DoT/DoH blocked packet counter for OpenWrt fw3/fw4 jump/zone targets, nft/ipset DoH/DoT sets, and pf port lists
+- Add Source and Destination IP columns (and search filtering + numeric Pkts sorting) to DNS Firewall Audit
+- Fix AdGuard Home HTTP port detection, multi-instance dnsmasq SIGUSR1 log selection, and nftables parser edge cases
+- Cancel in-flight SSH poll cleanly when switching or saving router profiles; save profiles as UTF-8
+
+### v1.0.0 — Initial Release
+* **Live DNS Cache Dashboard:** Radial Cache Hit Ratio gauge, local vs. forwarded query breakdown, insertions, evictions/expirations, memory stats, and DoT/DoH blocked packet counters.
+* **Auto-Detection Across Router Platforms:** Automatically identifies OS/firmware, DNS engine, and firewall without manual configuration:
+  * **Routers / OS:** GL.iNet (4.x & `op24`), OpenWrt (19.x–24.10+), Asuswrt-Merlin, DD-WRT, FreshTomato, UniFi OS / EdgeOS, OPNsense, and pfSense.
+  * **DNS Engines:** `dnsmasq` (`SIGUSR1` stats via `logread`, `journalctl`, or syslog), `Unbound` (`unbound-control`), and `AdGuard Home` port-`53` detection.
+  * **Firewalls & Flows:** `nftables` (`fw4`), `iptables` / `ip6tables` (`fw3`), and BSD `pf` (`pfctl`), plus live port-`53` flows (`nf_conntrack`, `conntrack -L`, or `pfctl -ss`).
+* **WireGuard DNS Path Inspection:** Shows `wg show` peer status, verifies port-`53` listener bindings for WireGuard clients, and surfaces WireGuard DNS firewall/NAT packet counters.
+* **Searchable DNS Firewall Audit & Raw Snapshot:** Filter firewall/NAT rules across ports `53`, `853`, and `443`, or inspect the full raw SSH probe output.
+* **First-Time Setup & Profile Manager:** Prompts on first launch (no hardcoded router IPs or keys) and saves profiles per user to `%APPDATA%\RouterDnsDashboard\profiles.json` with an SSH key browser and optional `sudo -n` support.
+* **Desktop Polish:** Auto-detects Windows Dark/Light mode with a live toggle, auto-refresh (`Off`, `15s`, `30s`, `60s`), clipboard summary export, `-ShowConsole` debug switch, and clean `ssh.exe` teardown on exit.
 
 ---
 
