@@ -34,7 +34,7 @@ A clean desktop app built in PowerShell for Windows 10 and Windows 11 that lets 
 
 ## Release Notes
 
-### What's New in v1.0.2
+### What's New in v1.0.3
 
 - **Code signing:** Now signed with Microsoft Azure Artifact Signing (Authenticode).
 - **No functional changes:** Same code and behavior as the previous version—this patch bump is strictly to ship the signed release.
